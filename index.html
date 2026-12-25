@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pinch Me stall billing</title>
+<meta name="claude:search" content="A phone billing page for a small stall at a fair selling beauty products and clothing. Sellers search or tap products to build a bill, see prices, MRP and stock left, apply a 3-for-100 sheet mask offer and discounts, and save each sale as cash or UPI. Bills, an end-of-day summary with profit, and a product editor for adding items and changing prices are on separate tabs. Works like a simple point-of-sale or billing app.">
+<meta name="theme-color" content="#c2185b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17111a);--ink:light-dark(#22131c,#f6edf2);--mute:light-dark(#7a6872,#b9a6b1);--line:light-dark(#efe3e9,#33242d);--soft:light-dark(#fde7f0,#3b1d2c);--card:light-dark(#fbf6f8,#211820);--acc:light-dark(#c2185b,#ff6aa2);--onacc:light-dark(#fff,#1a0a12);--ok:light-dark(#11875d,#4fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+input,select{font-size:16px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hide{display:none!important}
+.note{font-size:13px;color:var(--mute)}
+h2{font-size:18px;margin:18px 0 8px}
+.btn{display:block;width:100%;padding:14px;border-radius:14px;font-weight:600;min-height:50px;background:var(--ink);color:var(--bg);margin-top:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--acc);color:var(--onacc);padding:12px 16px 0}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1{margin:0;font-size:24px;line-height:1.05;font-weight:700}
+#who{background:color-mix(in srgb,var(--onacc) 18%,transparent);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:500;min-height:40px;white-space:nowrap}
+#status{font-size:13px;margin:6px 0 0;opacity:.92}
+nav{display:flex;gap:4px;margin-top:10px}
+nav button{flex:1;padding:12px 2px;font-weight:600;font-size:15px;border-radius:12px 12px 0 0;min-height:44px;opacity:.85}
+nav button.on{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:12px 16px 150px;max-width:760px;margin:0 auto}
+</style>
+<header>
+  <div class="top"><h1>Pinch Me stall</h1><button id="who">Who's billing?</button></div>
+  <p id="status">Starting…</p>
+  <nav id="tabs"><button data-t="sell" class="on">Sell</button><button data-t="bills">Bills</button><button data-t="sum">Summary</button><button data-t="prod">Products</button></nav>
+</header>
+<main>
+<style>
+#q{width:100%;padding:13px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);min-height:50px}
+#q:focus{border-color:var(--acc);outline:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 8px;scrollbar-width:none}
+.chips button{flex:none;padding:9px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:500;min-height:40px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;text-align:start;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-height:62px}
+.item:active{transform:scale(.99)}
+.nm{font-weight:600;line-height:1.2}
+.nm small{display:block;font-weight:400;color:var(--mute);font-size:13px;margin-top:3px}
+.item.out .nm small{color:var(--acc)}
+.pr{font-weight:700;font-size:20px;white-space:nowrap}
+.pr.set{font-size:14px;color:var(--acc)}
+.bd{background:var(--acc);color:var(--onacc);border-radius:99px;min-width:28px;height:28px;display:grid;place-items:center;font-size:14px;font-weight:700;padding:0 8px}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+</style>
+<section id="sell">
+  <input id="q" type="search" placeholder="Search product… e.g. lotion, mask, top" autocomplete="off">
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+</section>
+
+<style>
+.bill{padding:12px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.bill .t{font-size:13px;color:var(--mute)}
+.bill .its{font-size:14px}
+.bill .amt{font-weight:700;font-size:18px;text-align:end}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--acc);margin-inline-start:6px}
+.tag.wait{background:var(--card);color:var(--mute)}
+.del{font-size:13px;color:var(--mute);text-decoration:underline;padding:6px 0;min-height:32px;justify-self:end}
+</style>
+<section id="bills" class="hide"><div id="billList"></div></section>
+
+<style>
+.big{padding:18px;border-radius:18px;background:var(--acc);color:var(--onacc)}
+.big p{margin:0;font-size:14px;opacity:.9}
+.big b{display:block;font-size:44px;line-height:1.05;font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpis span{font-size:13px;color:var(--mute)}
+.kpis b{display:block;font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:end}
+th:first-child,td:first-child{text-align:start}
+th{font-weight:600;color:var(--mute);font-size:13px}
+tr.cat td{font-weight:700;color:var(--acc);text-align:start;padding-top:14px}
+#imp{display:block;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:14px/1.4 ui-monospace,monospace}
+.ck{display:flex;gap:10px;align-items:center;padding:8px 0;font-size:15px;min-height:44px}
+.ck input{width:22px;height:22px;accent-color:var(--acc);flex:none}
+</style>
+<section id="sum" class="hide"><div id="sumBox"></div>
+  <h2>Share with other phone</h2>
+  <p class="note" id="shareNote"></p>
+  <button class="btn" id="exp">Copy my code</button>
+  <textarea id="imp" rows="3" placeholder="Paste the other phone's code here"></textarea>
+  <label class="ck"><input type="checkbox" id="impB" checked> Add their bills</label>
+  <label class="ck"><input type="checkbox" id="impP"> Use their products, prices and MRPs</label>
+  <button class="btn" id="impGo">Add from code</button>
+</section>
+
+<style>
+.add{background:var(--acc);color:var(--onacc)}
+.bulk{background:var(--soft);border-radius:16px;padding:14px;margin-top:12px}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bgrid label,.form label{font-size:12px;color:var(--mute);font-weight:600;display:block}
+.bgrid input,.form input,.form select{display:block;width:100%;margin-top:3px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:46px}
+.bulk .btn{background:var(--acc);color:var(--onacc)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:start;padding:10px 0;border-bottom:1px solid var(--line);min-height:56px}
+.prow b{font-weight:600;line-height:1.2;display:block}
+.prow small{display:block;font-size:13px;color:var(--mute)}
+.prow small.w{color:var(--acc)}
+.prow .ed{font-size:14px;font-weight:600;color:var(--acc);padding:8px 4px}
+.emptycat{font-size:14px;color:var(--mute);padding:6px 0 10px}
+</style>
+<section id="prod" class="hide">
+  <button class="btn add" id="addP">+ Add product</button>
+  <div class="bulk"><b>Price from MRP</b><p class="note">Set every product that has an MRP to a % off, without going under the profit you want. You see every change before it is saved.</p>
+  <div class="bgrid"><label>% off MRP<input id="bOff" type="number" inputmode="numeric" value="40"></label><label>Min profit %<input id="bMin" type="number" inputmode="numeric" value="25"></label></div>
+  <button class="btn" id="bGo">Apply to products with MRP</button></div>
+  <p class="note" id="pNote"></p>
+  <div id="prodList"></div>
+</section>
+</main>
+
+<style>
+#cart{position:fixed;inset-inline:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgb(0 0 0/.12);padding-bottom:env(safe-area-inset-bottom)}
+#bar{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 18px;min-height:64px;gap:12px}
+#bar .l{text-align:start;font-size:14px;color:var(--mute)}
+#bar .l b{display:block;color:var(--ink);font-size:16px}
+#bar .r{background:var(--acc);color:var(--onacc);border-radius:14px;padding:10px 16px;font-weight:700;font-size:20px;white-space:nowrap}
+#panel{max-height:62vh;overflow-y:auto;padding:0 18px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ln .n{font-size:15px;line-height:1.2}
+.ln .n small{display:block;color:var(--mute);font-size:13px}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:20px;font-weight:600}
+.qty span{min-width:22px;text-align:center;font-weight:700}
+.ln .a{font-weight:600;min-width:56px;text-align:end}
+.row{display:flex;justify-content:space-between;padding:6px 0;font-size:15px}
+.row.off{color:var(--ok);font-weight:600}
+.hint{font-size:13px;color:var(--acc);padding:4px 0}
+.dchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 0}
+.dchips span{font-size:14px;color:var(--mute);margin-inline-end:4px}
+.dchips button{padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:14px;min-height:40px}
+.dchips button.on{background:var(--ink);color:var(--bg)}
+#clear{display:block;margin:4px 0 0 auto;color:var(--mute);font-size:14px;text-decoration:underline;min-height:36px}
+.foot{position:sticky;bottom:0;background:var(--bg);padding-bottom:10px;border-top:1px solid var(--line)}
+.tot{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 4px;font-size:18px;font-weight:600}
+.tot b{font-size:34px}
+.pay{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.pay button{padding:16px;border-radius:16px;font-weight:700;font-size:19px;min-height:58px}
+#cash{background:var(--ok);color:#fff}
+#upi{background:var(--acc);color:var(--onacc)}
+</style>
+<div id="cart">
+  <button id="bar"><span class="l"><b id="barN">No items yet</b><span id="barS">Tap a product to add it</span></span><span class="r" id="barT">₹0</span></button>
+  <div id="panel" class="hide"></div>
+</div>
+
+<style>
+#dlg{position:fixed;inset:0;z-index:9;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;overflow-y:auto}
+#dlgBox{background:var(--bg);border-radius:20px;padding:20px;width:min(440px,100%);max-height:calc(100vh - 32px);overflow-y:auto}
+#dlgBox h3{margin:0 0 6px;font-size:20px}
+#dlgBox p{margin:0 0 12px;color:var(--mute);font-size:14px}
+#dlgBox>input,#dlgBox textarea{width:100%;padding:13px;border-radius:12px;border:2px solid var(--line);background:var(--card);min-height:50px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.form .full{grid-column:1/-1}
+.form label.ck{grid-column:1/-1;display:flex;font-size:15px;color:var(--ink);font-weight:500}
+.form .ck input{width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none}
+.dbtns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.dbtns button{flex:1;padding:13px;border-radius:14px;font-weight:600;min-height:48px;background:var(--card);border:1px solid var(--line)}
+.dbtns button.go{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.dbtns button.rm{flex:0 0 100%;background:none;border:0;color:var(--acc);text-decoration:underline;min-height:40px;padding:6px}
+.err{color:var(--acc);font-size:14px;min-height:1em;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:10;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+#toast.show{opacity:1}
+</style>
+<div id="dlg" class="hide"><div id="dlgBox"></div></div>
+<div id="toast"></div>
+
+<script>
+{
+/* id, name, category, qty, cost, sell, mrp, in 3-for-100 offer */
+const DEFAULT=[
+['m1','Imported Vit sheet mask','Sheet masks',5,15,40,0,1],
+['m2','Dragon fruit sheet mask','Sheet masks',5,15,40,0,1],
+['m3','Salicylic sheet mask','Sheet masks',5,16,40,0,1],
+['m4','Coconut sheet mask','Sheet masks',5,15,40,0,1],
+['m5','Bioaqua sheet mask','Sheet masks',5,15,40,0,1],
+['m6','Gold sheet mask','Sheet masks',5,16,40,0,1],
+['m7','Cactus sheet mask','Sheet masks',5,15,40,0,1],
+['m8','Collagen sheet mask','Sheet masks',5,16,40,0,1],
+['m9','AHA sheet mask','Sheet masks',5,16,40,0,1],
+['m10','Lactic sheet mask','Sheet masks',5,15,40,0,1],
+['m11','Vit plant sheet mask','Sheet masks',5,16,40,0,1],
+['m12','99% whitening sheet mask','Sheet masks',5,16,40,0,1],
+['m13','Under eye mask','Sheet masks',5,16,40,0,1],
+['s1','Nose mask','Small masks',10,10,20,0],
+['s2','Full silver eye mask','Small masks',5,25,60,0],
+['s3','Collagen 10x mask','Small masks',5,45,100,0],
+['f1','Avocado foot mask','Foot masks',2,60,100,0],
+['f2','Coco foot mask','Foot masks',2,60,100,0],
+['f3','Vit C foot mask','Foot masks',2,95,150,0],
+['w1','Face & body wash (small)','Wash & soap',15,72,100,234],
+['w2','Face & body wash (big)','Wash & soap',10,102,150,345],
+['w3','Caleo face wash','Wash & soap',6,60,100,175],
+['w4','Ghar face wash','Wash & soap',4,90,130,199],
+['w5','Ghar soap','Wash & soap',6,75,100,199],
+['w6','Caleo mix scrub','Wash & soap',8,66,100,180],
+['w7','Bath soap whipped cream','Wash & soap',6,135,220,444],
+['l1','Body lotion 100ml','Body lotion',3,48,80,150],
+['l2','Body lotion 400ml','Body lotion',3,140,200,399],
+['h1','Rosemary water','Hair',3,66,120,0],
+['h2','Keratin hair serum','Hair',3,198,300,789],
+['h3','Pinch Me liquid spa','Hair',4,180,250,0],
+['h4','Caleo hair spa','Hair',2,225,350,498],
+['c1','Caleo jelly mask','Face care',8,150,250,399],
+['c2','Pinch facial kit','Face care',2,126,220,456],
+['c3','Wrap me mask','Face care',2,225,350,999],
+['c4','Color primer','Face care',2,222,350,0],
+['c5','Discoloration serum','Face care',2,150,250,0],
+['c6','Vit C brightening serum','Face care',2,150,250,0],
+['t1','Coin tissue','Tissues & tools',3,165,220,400],
+['t2','Facial dry tissue','Tissues & tools',3,86,130,0],
+['t3','Refreshing wet wipes','Tissues & tools',12,33,60,159],
+['t4','Silicone brush','Tissues & tools',12,30,60,0],
+['t5','Mini brush','Tissues & tools',12,30,60,0],
+['t6','Nail polish remover','Tissues & tools',24,13,30,69]];
+const DEFAULT_CATS=['Sheet masks','Small masks','Foot masks','Wash & soap','Body lotion','Hair','Face care','Tissues & tools','Crop tops','Mee tops'];
+const COMBO=100,KEY='pm_';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const rs=n=>'₹'+Math.round(+n||0).toLocaleString('en-IN');
+const num=v=>Math.max(0,Math.round(+v||0));
+function load(k,d){try{const v=localStorage.getItem(KEY+k);return v?JSON.parse(v):d}catch(e){return d}}
+function store(k,v){try{localStorage.setItem(KEY+k,JSON.stringify(v))}catch(e){}}
+
+function defaults(){
+  const old=load('cfg',null);
+  const items=DEFAULT.map(([id,n,c,q,co,p,m,cb])=>({id,n,c,q,co:old?.c?.[id]??co,p:old?.p?.[id]??p,m:old?.m?.[id]||m,cb:!!cb}));
+  return{items,cats:[...DEFAULT_CATS]};
+}
+function clean(cat){
+  if(!cat||!Array.isArray(cat.items))return null;
+  const items=cat.items.filter(x=>x&&typeof x.id==='string'&&x.n).map(x=>({id:String(x.id).slice(0,40),n:String(x.n).slice(0,60),c:String(x.c||'Other').slice(0,30),q:num(x.q),co:num(x.co),p:num(x.p),m:num(x.m),cb:!!x.cb}));
+  const cats=(Array.isArray(cat.cats)?cat.cats:[]).map(c=>String(c).slice(0,30)).filter(Boolean);
+  return{items,cats:[...new Set(cats)]};
+}
+let catalog=clean(load('catalog',null))||defaults();
+let byId={};
+function index(){byId={};for(const x of catalog.items)byId[x.id]=x}
+index();
+function cats(){const s=[...catalog.cats];for(const x of catalog.items)if(!s.includes(x.c))s.push(x.c);return s}
+
+let sales=[],pending=load('pending',[]),cart={},disc=0,cat='All',q='',me=load('me',''),db=null,live=false,dbState='wait',tab='sell',open=false;
+function all(){const ids=new Set(sales.map(s=>s.id));return [...sales,...pending.filter(s=>!ids.has(s.id))].sort((a,b)=>b.t-a.t)}
+function soldMap(){const m={};for(const s of all())for(const it of s.items||[])m[it.id]=(m[it.id]||0)+(+it.q||0);return m}
+function nameOf(i){return byId[i.id]?.n||i.n||'Removed product'}
+function calc(){
+  let sub=0,count=0;const units=[];
+  for(const id in cart){const x=byId[id];if(!x){delete cart[id];continue}const n=cart[id];sub+=n*x.p;count+=n;if(x.cb)for(let i=0;i<n;i++)units.push(x.p)}
+  units.sort((a,b)=>b-a);let combo=0;
+  for(let i=0;i+2<units.length;i+=3)combo+=Math.max(0,units[i]+units[i+1]+units[i+2]-COMBO);
+  const d=Math.min(disc,sub-combo);
+  return{sub,count,combo,units:units.length,d,total:Math.max(0,sub-combo-d)}
+}
+
+/* ---------- Sell ---------- */
+function renderChips(){$('chips').innerHTML=['All',...cats()].map(c=>`<button data-c="${esc(c)}" class="${c===cat?'on':''}">${esc(c)}</button>`).join('')}
+function renderList(){
+  const sold=soldMap(),qq=q.trim().toLowerCase();
+  const order=cats();
+  const items=catalog.items.filter(x=>(cat==='All'||x.c===cat)&&(!qq||x.n.toLowerCase().includes(qq)||x.c.toLowerCase().includes(qq)))
+    .sort((a,b)=>order.indexOf(a.c)-order.indexOf(b.c));
+  $('list').innerHTML=items.map(x=>{
+    const l=x.q-(sold[x.id]||0)-(cart[x.id]||0);
+    const sub=(l<=0?'Sold out':`${l} left`)+(x.m>x.p&&x.p?` · <s>MRP ${rs(x.m)}</s>`:'')+(x.cb?' · any 3 for ₹100':'');
+    return `<button class="item${l<=0?' out':''}" data-id="${esc(x.id)}"><span class="nm">${esc(x.n)}<small>${sub}</small></span>${cart[x.id]?`<span class="bd">${cart[x.id]}</span>`:'<span></span>'}<span class="pr${x.p?'':' set'}">${x.p?rs(x.p):'Set price'}</span></button>`
+  }).join('')||`<p class="empty">${cat!=='All'&&!qq?'No products in '+esc(cat)+' yet. Add them in the Products tab.':'No product found'}</p>`;
+}
+
+/* ---------- Cart ---------- */
+function renderCart(){
+  const c=calc();
+  $('barN').textContent=c.count?`${c.count} item${c.count>1?'s':''}`:'No items yet';
+  $('barS').textContent=c.count?(open?'Tap to hide bill':'Tap to see bill & take payment'):'Tap a product to add it';
+  $('barT').textContent=rs(c.total);
+  $('panel').classList.toggle('hide',!(open&&c.count));
+  if(!(open&&c.count))return;
+  const lines=Object.keys(cart).map(id=>{const x=byId[id];return `<div class="ln"><span class="n">${esc(x.n)}<small>${rs(x.p)} each</small></span><span class="qty"><button data-m="${esc(id)}" aria-label="One less">−</button><span>${cart[id]}</span><button data-p="${esc(id)}" aria-label="One more">+</button></span><span class="a">${rs(x.p*cart[id])}</span></div>`}).join('');
+  const r=c.units%3,hint=c.units&&r?`<div class="hint">Add ${3-r} more sheet mask${3-r>1?'s':''} for the 3 for ₹100 offer</div>`:'';
+  $('panel').innerHTML=lines+
+    `<div class="row"><span>Subtotal</span><span>${rs(c.sub)}</span></div>`+
+    (c.combo?`<div class="row off"><span>3 for ₹100 offer</span><span>−${rs(c.combo)}</span></div>`:'')+hint+
+    `<div class="dchips"><span>Discount</span>${[0,10,20,50].map(v=>`<button data-d="${v}" class="${disc===v?'on':''}">${v?'−₹'+v:'None'}</button>`).join('')}<button data-d="x" class="${[0,10,20,50].includes(disc)?'':'on'}">${[0,10,20,50].includes(disc)?'Other':'−'+rs(disc)}</button></div>`+
+    `<button id="clear">Clear bill</button><div class="foot"><div class="tot"><span>Total</span><b>${rs(c.total)}</b></div>`+
+    `<div class="pay"><button id="cash">Cash</button><button id="upi">UPI</button></div></div>`;
+}
+function add(id){
+  const x=byId[id];if(!x)return;
+  if(!x.p){editProduct(id);return}
+  cart[id]=(cart[id]||0)+1;renderList();renderCart();
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
+}
+function pay(mode){
+  const c=calc();if(!c.count)return;
+  if(!me){askName(()=>pay(mode));return}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const items=Object.keys(cart).map(k=>({id:k,n:byId[k].n,q:cart[k],p:byId[k].p,c:byId[k].co}));
+  const s={id,t:Date.now(),by:me,pay:mode,items,sub:c.sub,combo:c.combo,disc:c.d,total:c.total};
+  pending.push(s);store('pending',pending);
+  cart={};disc=0;open=false;renderAll();
+  toast(`Saved ${rs(s.total)} · ${mode==='cash'?'Cash':'UPI'}`);
+  flush();
+}
+let flushing=false;
+async function flush(){
+  if(!db||flushing||!pending.length){renderStatus();return}
+  flushing=true;
+  for(const s of [...pending]){
+    const {id,...d}=s;
+    try{await db.doc('sales/'+id).set(d);pending=pending.filter(p=>p.id!==id);store('pending',pending)}
+    catch(e){if(['invalid_argument','revoked','not_granted'].includes(e?.code))dbState='ro';break}
+  }
+  flushing=false;renderStatus();
+}
+
+/* ---------- Bills ---------- */
+function renderBills(){
+  const list=all(),pend=new Set(pending.map(p=>p.id)),sIds=new Set(sales.map(s=>s.id));
+  $('billList').innerHTML=list.length?list.map(s=>{
+    const hm=new Date(s.t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+    const its=(s.items||[]).map(i=>`${+i.q}× ${esc(nameOf(i))}`).join(', ');
+    const off=(+s.combo||0)+(+s.disc||0);
+    return `<div class="bill"><div><div class="t">${hm} · ${esc(s.by)}<span class="tag">${s.pay==='upi'?'UPI':'Cash'}</span>${db&&pend.has(s.id)&&!sIds.has(s.id)?'<span class="tag wait">Not synced yet</span>':''}</div><div class="its">${its}${off?` <span class="note">(−${rs(off)} off)</span>`:''}</div></div><div><div class="amt">${rs(s.total)}</div><button class="del" data-x="${esc(s.id)}">Delete</button></div></div>`
+  }).join(''):'<p class="empty">No bills yet.</p>';
+}
+function delBill(id){
+  const s=all().find(x=>x.id===id);if(!s)return;
+  confirmDlg('Delete this bill?',`${rs(s.total)} by ${s.by}. The items go back into stock.`,'Delete',async()=>{
+    pending=pending.filter(p=>p.id!==id);store('pending',pending);
+    if(db&&sales.some(x=>x.id===id)){try{await db.doc('sales/'+id).delete()}catch(e){toast('Could not delete, try again')}}
+    renderAll();
+  });
+}
+
+/* ---------- Summary ---------- */
+function totals(){
+  const list=all();let tot=0,cash=0,upi=0,profit=0;const by={};
+  for(const s of list){const t=+s.total||0;tot+=t;s.pay==='upi'?upi+=t:cash+=t;by[s.by]=(by[s.by]||0)+t;
+    profit+=(s.items||[]).reduce((a,i)=>a+(+i.q)*((+i.p)-(+i.c)),0)-(+s.combo||0)-(+s.disc||0)}
+  return{list,tot,cash,upi,profit,by}
+}
+function renderSum(){
+  const T=totals(),sold=soldMap(),amt={};
+  for(const s of T.list)for(const i of s.items||[])amt[i.id]=(amt[i.id]||0)+(+i.q)*(+i.p);
+  let rows='';
+  for(const c of cats()){const xs=catalog.items.filter(x=>x.c===c);if(!xs.length)continue;
+    rows+=`<tr class="cat"><td colspan="4">${esc(c)}</td></tr>`+xs.map(x=>`<tr><td>${esc(x.n)}</td><td>${sold[x.id]||0}</td><td>${x.q-(sold[x.id]||0)}</td><td>${amt[x.id]?rs(amt[x.id]):'–'}</td></tr>`).join('')}
+  const byHtml=Object.entries(T.by).map(([k,v])=>`<div><span>${esc(k)}</span><b>${rs(v)}</b></div>`).join('');
+  $('sumBox').innerHTML=`<div class="big"><p>Total sales · ${T.list.length} bill${T.list.length===1?'':'s'}</p><b>${rs(T.tot)}</b></div>
+  <div class="kpis"><div><span>Cash (should be in box)</span><b>${rs(T.cash)}</b></div><div><span>UPI</span><b>${rs(T.upi)}</b></div><div><span>Profit</span><b>${rs(T.profit)}</b></div><div><span>Items sold</span><b>${Object.values(sold).reduce((a,b)=>a+b,0)}</b></div>${byHtml}</div>
+  <h2>Stock</h2><table><thead><tr><th>Product</th><th>Sold</th><th>Left</th><th>Sales</th></tr></thead><tbody>${rows}</tbody></table>
+  <button class="btn" id="copy">Copy summary for WhatsApp</button><p class="note" id="copied"></p>`;
+  $('shareNote').innerHTML=db?'Both phones already share bills and products. You only need this if a phone was not signed in.':'Each phone keeps its own bills. At the end, one phone taps <b>Copy my code</b> and sends it on WhatsApp; the other pastes it below to add those bills. Tick the second box to copy products and prices too, for example before the fair starts.';
+}
+function summaryText(){
+  const T=totals(),sold=soldMap();
+  const lines=catalog.items.filter(x=>sold[x.id]).map(x=>`${x.n}: ${sold[x.id]}`);
+  return `Pinch Me stall – ${new Date().toLocaleDateString('en-IN')}\nTotal sales: ${rs(T.tot)} (${T.list.length} bills)\nCash: ${rs(T.cash)}\nUPI: ${rs(T.upi)}\nProfit: ${rs(T.profit)}\n`+Object.entries(T.by).map(([k,v])=>`${k}: ${rs(v)}`).join('\n')+`\n\nSold:\n${lines.join('\n')||'Nothing yet'}`;
+}
+
+/* ---------- Products ---------- */
+function info(x){
+  const a=[];
+  if(x.m&&x.p)a.push(x.p<=x.m?`${Math.round((1-x.p/x.m)*100)}% off MRP`:'above MRP!');
+  if(x.p&&x.co)a.push(`profit ${rs(x.p-x.co)}`);
+  return a.join(' · ');
+}
+function renderProd(){
+  $('pNote').textContent=db?'Changes here update on both phones.':'Changes here are for this phone only. To copy them to the other phone, use Summary → Copy my code, with "Use their products" ticked on the other phone.';
+  let h='';
+  for(const c of cats()){const xs=catalog.items.filter(x=>x.c===c);
+    h+=`<h2>${esc(c)}</h2>`+(xs.length?xs.map(x=>`<button class="prow" data-e="${esc(x.id)}"><span><b>${esc(x.n)}</b><small>Sell ${x.p?rs(x.p):'–'} · MRP ${x.m?rs(x.m):'–'} · Cost ${x.co?rs(x.co):'–'} · Qty ${x.q}</small><small class="${x.p>x.m&&x.m?'w':''}">${esc(info(x))}</small></span><span class="ed">Edit</span></button>`).join(''):`<p class="emptycat">No products yet. Tap + Add product.</p>`)}
+  $('prodList').innerHTML=h;
+}
+function editProduct(id){
+  const x=id?byId[id]:{n:'',c:cat!=='All'?cat:'',q:'',co:'',p:'',m:'',cb:false};if(!x)return;
+  const opts=cats().map(c=>`<option ${c===x.c?'selected':''}>${esc(c)}</option>`).join('')+'<option value="__new">+ New category…</option>';
+  dlg(`<h3>${id?'Edit product':'Add product'}</h3>
+  <div class="form">
+    <label class="full">Name<input id="fN" value="${esc(x.n)}" maxlength="60" autocomplete="off"></label>
+    <label class="full">Category<select id="fC">${opts}</select></label>
+    <label class="full hide" id="fNewL">New category name<input id="fNew" maxlength="30" autocomplete="off"></label>
+    <label>Selling price ₹<input id="fP" type="number" inputmode="numeric" min="0" value="${x.p||''}"></label>
+    <label>MRP ₹<input id="fM" type="number" inputmode="numeric" min="0" value="${x.m||''}"></label>
+    <label>Cost ₹<input id="fCo" type="number" inputmode="numeric" min="0" value="${x.co||''}"></label>
+    <label>Quantity<input id="fQ" type="number" inputmode="numeric" min="0" value="${x.q===''?'':x.q}"></label>
+    <label class="ck"><input type="checkbox" id="fCb" ${x.cb?'checked':''}> Part of the 3 for ₹100 offer</label>
+  </div><p class="note" id="fInfo"></p><div class="err" id="fErr"></div>
+  <div class="dbtns"><button data-no="1">Cancel</button><button data-go="1" class="go">Save</button>${id?'<button class="rm" id="fDel">Remove this product</button>':''}</div>`,
+  ()=>{
+    const n=$('fN').value.trim();let c=$('fC').value;if(c==='__new')c=$('fNew').value.trim();
+    if(!n){$('fErr').textContent='Enter a name';return false}
+    if(!c){$('fErr').textContent='Choose or type a category';return false}
+    const y={id:id||'p'+Date.now().toString(36),n:n.slice(0,60),c:c.slice(0,30),q:num($('fQ').value),co:num($('fCo').value),p:num($('fP').value),m:num($('fM').value),cb:$('fCb').checked};
+    const items=catalog.items.slice();const i=items.findIndex(z=>z.id===y.id);if(i>=0)items[i]=y;else items.push(y);
+    const cs=catalog.cats.includes(y.c)?catalog.cats:[...catalog.cats,y.c];
+    saveCatalog({items,cats:cs});toast(id?'Saved':'Product added');
+  });
+  const upd=()=>{const p=num($('fP').value),m=num($('fM').value),co=num($('fCo').value);$('fInfo').textContent=info({p,m,co})};
+  ['fP','fM','fCo'].forEach(k=>$(k).addEventListener('input',upd));upd();
+  $('fC').addEventListener('change',()=>{const nw=$('fC').value==='__new';$('fNewL').classList.toggle('hide',!nw);if(nw)$('fNew').focus()});
+  if(id)$('fDel').addEventListener('click',()=>{
+    const left=soldMap()[id];
+    confirmDlg(`Remove ${x.n}?`,left?'It stays in old bills, but no longer shows for selling.':'It will no longer show for selling.','Remove',()=>{saveCatalog({items:catalog.items.filter(z=>z.id!==id),cats:catalog.cats});delete cart[id];toast('Removed')});
+  });
+}
+function bulk(){
+  const off=num($('bOff').value),min=num($('bMin').value),ch=[];
+  for(const x of catalog.items){if(!x.m)continue;
+    let v=Math.floor(x.m*(1-off/100)/10)*10;const floor=Math.ceil(x.co*(1+min/100)/10)*10;
+    if(x.co&&v<floor)v=Math.min(floor,x.m);if(v>0&&v!==x.p)ch.push([x.id,v])}
+  if(!ch.length){toast(catalog.items.some(x=>x.m)?'No prices change':'Add some MRPs first');return}
+  confirmDlg(`Change ${ch.length} price${ch.length>1?'s':''}?`,ch.map(([id,v])=>`${byId[id].n}: ${rs(byId[id].p)} → ${rs(v)}`).join(' · '),'Change',()=>{
+    const m=Object.fromEntries(ch);saveCatalog({items:catalog.items.map(x=>m[x.id]?{...x,p:m[x.id]}:x),cats:catalog.cats});toast('Prices updated')});
+}
+let saveChain=Promise.resolve();
+function saveCatalog(c,remote=true){
+  catalog=clean(c);index();store('catalog',catalog);
+  if(remote&&db){const snap=catalog;saveChain=saveChain.then(()=>db.doc('config/catalog').set(snap)).catch(()=>toast('Saved on this phone only'))}
+  if(cat!=='All'&&!cats().includes(cat))cat='All';
+  renderChips();renderAll();
+}
+
+/* ---------- Share code ---------- */
+async function copy(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
+}
+function showText(title,t){dlg(`<h3>${esc(title)}</h3><p>Copy didn't work here. Press and hold the text below, choose Select all, then Copy.</p><textarea rows="6" readonly>${esc(t)}</textarea><div class="dbtns"><button data-no="1">Close</button></div>`,()=>{})}
+function code(){return 'PMSTALL2:'+btoa(unescape(encodeURIComponent(JSON.stringify({v:2,s:all(),catalog}))))}
+function importCode(txt,addB,addP){
+  const m=String(txt).trim().match(/PMSTALL[12]:([A-Za-z0-9+/=]+)/);if(!m){toast('That is not a stall code');return}
+  let d;try{d=JSON.parse(decodeURIComponent(escape(atob(m[1]))))}catch(e){toast('Code is incomplete – copy it again');return}
+  let n=0;
+  if(addP&&d.catalog){const c=clean(d.catalog);if(c&&c.items.length)saveCatalog(c)}
+  if(addB&&Array.isArray(d.s)){const have=new Set(all().map(x=>x.id));
+    for(const x of d.s){if(!x||typeof x.id!=='string'||have.has(x.id)||!Array.isArray(x.items))continue;
+      const items=x.items.filter(i=>i&&typeof i.id==='string').map(i=>({id:i.id.slice(0,40),n:String(i.n||byId[i.id]?.n||'').slice(0,60),q:num(i.q),p:num(i.p),c:num(i.c)}));
+      pending.push({id:x.id.slice(0,40),t:+x.t||Date.now(),by:String(x.by||'Other phone').slice(0,30),pay:x.pay==='upi'?'upi':'cash',items,sub:num(x.sub),combo:num(x.combo),disc:num(x.disc),total:num(x.total)});n++}
+    store('pending',pending)}
+  renderAll();flush();
+  toast([addB?`Added ${n} bill${n===1?'':'s'}`:'',addP?'products updated':''].filter(Boolean).join(', ')||'Nothing added');$('imp').value='';
+}
+
+/* ---------- Dialogs ---------- */
+function dlg(html,onGo){
+  $('dlgBox').innerHTML=html;$('dlg').classList.remove('hide');
+  const i=$('dlgBox').querySelector('input:not([type=checkbox])');if(i)setTimeout(()=>i.focus(),50);
+  $('dlgBox').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go){if(onGo()!==false)close()}else if(b.dataset.no)close()};
+  $('dlgBox').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();if(onGo()!==false)close()}};
+}
+function close(){$('dlg').classList.add('hide');$('dlgBox').innerHTML=''}
+$('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')close()});
+function askName(then){
+  dlg(`<h3>Who's billing on this phone?</h3><p>Your name goes on each bill, so you can see who sold what.</p><input id="dlgIn" placeholder="Your name" value="${esc(me)}" autocomplete="given-name"><div class="dbtns"><button data-no="1">Cancel</button><button data-go="1" class="go">Save</button></div>`,
+  ()=>{const v=$('dlgIn').value.trim();if(!v)return false;me=v.slice(0,30);store('me',me);renderWho();if(then)setTimeout(then,0)});
+}
+function askDisc(){
+  dlg(`<h3>Discount</h3><p>Amount off this bill.</p><input id="dlgIn" type="number" inputmode="numeric" min="0" placeholder="₹ off"><div class="dbtns"><button data-no="1">Cancel</button><button data-go="1" class="go">Apply</button></div>`,
+  ()=>{disc=num($('dlgIn').value);renderCart()});
+}
+function confirmDlg(t,p,go,fn){setTimeout(()=>dlg(`<h3>${esc(t)}</h3><p>${esc(p)}</p><div class="dbtns"><button data-no="1">Cancel</button><button data-go="1" class="go">${esc(go)}</button></div>`,()=>{fn()}),0)}
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ---------- Header ---------- */
+function renderWho(){$('who').textContent=me?`Billing: ${me} ✎`:"Who's billing?"}
+function renderStatus(){
+  const n=db?pending.length:0,w=n?` · ${n} bill${n>1?'s':''} waiting to sync`:'';let s;
+  if(dbState==='off')s='Bills save on this phone. At the end, combine phones from Summary.';
+  else if(dbState==='ro')s='This phone can\'t save to the shared list – bills are kept on this phone'+w;
+  else if(dbState==='err')s='Lost connection to the shared list – bills are kept on this phone'+w;
+  else if(!live)s=(dbState==='slow'?'Weak network – bills are kept on this phone and sync later':'Connecting…')+w;
+  else s=(n?'Syncing…':'Live · both phones see the same bills')+w;
+  $('status').textContent=s;
+}
+function renderAll(){renderList();renderCart();if(tab==='bills')renderBills();if(tab==='sum')renderSum();if(tab==='prod')renderProd();renderStatus()}
+function show(t){tab=t;for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.t===t);for(const s of['sell','bills','sum','prod'])$(s).classList.toggle('hide',s!==t);$('cart').classList.toggle('hide',t!=='sell');renderAll();scrollTo(0,0)}
+
+/* ---------- Events ---------- */
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;renderChips();renderList()});
+$('q').addEventListener('input',e=>{q=e.target.value;if(q&&cat!=='All'){cat='All';renderChips()}renderList()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.item');if(b)add(b.dataset.id)});
+$('bar').addEventListener('click',()=>{if(!calc().count)return;open=!open;renderCart()});
+$('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.p){cart[b.dataset.p]++;renderAll()}
+  else if(b.dataset.m){const id=b.dataset.m;if(--cart[id]<=0)delete cart[id];if(!calc().count)open=false;renderAll()}
+  else if(b.dataset.d){if(b.dataset.d==='x')askDisc();else{disc=+b.dataset.d;renderCart()}}
+  else if(b.id==='cash')pay('cash');else if(b.id==='upi')pay('upi');
+  else if(b.id==='clear'){cart={};disc=0;open=false;renderAll()}});
+$('billList').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b)delBill(b.dataset.x)});
+$('sumBox').addEventListener('click',async e=>{if(e.target.id!=='copy')return;const t=summaryText();if(await copy(t))$('copied').textContent='Copied. Paste it in WhatsApp.';else showText('Summary',t)});
+$('exp').addEventListener('click',async()=>{const t=code();if(await copy(t))toast('Code copied – send it on WhatsApp');else showText('Your code',t)});
+$('impGo').addEventListener('click',()=>importCode($('imp').value,$('impB').checked,$('impP').checked));
+$('prodList').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)editProduct(b.dataset.e)});
+$('addP').addEventListener('click',()=>editProduct(null));
+$('bGo').addEventListener('click',bulk);
+$('who').addEventListener('click',()=>askName());
+addEventListener('online',flush);
+setInterval(()=>{if(pending.length)flush()},15000);
+
+/* ---------- Shared data (only inside Claude) ---------- */
+async function init(){
+  let d=null;try{d=await window.claude?.use?.('db')}catch(e){}
+  if(!d){dbState='off';renderStatus();return}
+  db=d;dbState='ok';
+  const timer=setTimeout(()=>{if(!live){dbState='slow';renderStatus()}},10000);
+  db.collection('sales').onSnapshot(s=>{
+    sales=s.docs.map(x=>({id:x.id,...x.data()}));
+    if(!s.metadata.fromCache){live=true;dbState='ok';clearTimeout(timer)}
+    const ids=new Set(sales.map(x=>x.id));
+    if(!s.metadata.hasPendingWrites&&pending.some(p=>ids.has(p.id))){pending=pending.filter(p=>!ids.has(p.id));store('pending',pending)}
+    renderAll();
+  },()=>{clearTimeout(timer);dbState='err';renderStatus()});
+  db.doc('config/catalog').onSnapshot(s=>{
+    if(s.exists){const c=clean(s.data());if(c&&c.items.length&&!$('dlgBox').querySelector('#fN'))saveCatalog(c,false)}
+  },()=>{});
+  flush();
+}
+
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({cart,disc,tab}));
+function start(d){if(d&&d.cart){for(const k in d.cart)if(byId[k])cart[k]=+d.cart[k]||0;disc=+d.disc||0}renderChips();renderWho();show(d?.tab||'sell');init()}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+if(!me)setTimeout(()=>{if($('dlg').classList.contains('hide'))askName()},600);
+}
+</script>
+</body>
+</html>
