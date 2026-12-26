@@ -230,8 +230,11 @@ const DEFAULT=[
 ['t3','Refreshing wet wipes','Tissues & tools',12,33,60,159],
 ['t4','Silicone brush','Tissues & tools',12,30,60,0],
 ['t5','Mini brush','Tissues & tools',12,30,60,0],
-['t6','Nail polish remover','Tissues & tools',24,13,30,69]];
-const DEFAULT_CATS=['Sheet masks','Small masks','Foot masks','Wash & soap','Body lotion','Hair','Face care','Tissues & tools','Crop tops','Mee tops'];
+['t6','Nail polish remover','Tissues & tools',24,13,30,69],
+['p1','Manipedi Rose','Manipedi',2,200,270,555],
+['p2','Manipedi Lavender','Manipedi',2,200,270,555],
+['p3','Pinch Me Perfume','Perfumes',8,150,220,444]];
+const DEFAULT_CATS=['Sheet masks','Small masks','Foot masks','Wash & soap','Body lotion','Hair','Face care','Tissues & tools','Crop tops','Mee tops','Manipedi','Perfumes'];
 const COMBO=100,KEY='pm_';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -252,6 +255,18 @@ function clean(cat){
   return{items,cats:[...new Set(cats)]};
 }
 let catalog=clean(load('catalog',null))||defaults();
+/* one-time: put the 26 Dec products into a list saved before they existed */
+(function(){
+  const ADD=[['p1','Manipedi Rose','Manipedi',2,200,270,555],['p2','Manipedi Lavender','Manipedi',2,200,270,555],['p3','Pinch Me Perfume','Perfumes',8,150,220,444]];
+  if(load('seed26dec',false))return;
+  let ch=false;
+  for(const [id,n,c,q,co,p,m] of ADD){
+    if(!catalog.items.some(x=>x.id===id)){catalog.items.push({id,n,c,q,co,p,m,cb:false});ch=true}
+    if(!catalog.cats.includes(c)){catalog.cats.push(c);ch=true}
+  }
+  if(ch)store('catalog',catalog);
+  store('seed26dec',true);
+})();
 let byId={};
 function index(){byId={};for(const x of catalog.items)byId[x.id]=x}
 index();
